@@ -32,7 +32,10 @@ export default function EditClientModal({
       .toUpperCase()
       .replace(/^PLAN\s+/, '')
       .trim();
-    return normalized === 'INICIAL' ? 'INICIA' : normalized;
+    if (normalized === 'INICIAL' || normalized === 'INICIA') return 'INICIA';
+    if (normalized.includes('109')) return 'REST_109';
+    if (normalized.includes('REST')) return 'REST';
+    return normalized;
   };
 
   const [selectedPlan, setSelectedPlan] = React.useState<string>(
@@ -94,10 +97,11 @@ export default function EditClientModal({
     IMPULSA: { MENSUAL: 39, ANUAL: 390 },
     EMPRESARIAL: { MENSUAL: 59, ANUAL: 590 },
     LIDER: { MENSUAL: 89, ANUAL: 890 },
-    REST: { MENSUAL: 109, ANUAL: 1090 },
+    REST: { MENSUAL: 129, ANUAL: 1290 },
+    REST_109: { MENSUAL: 109, ANUAL: 1090 },
   };
 
-  const activePrices = PLAN_PRICES[selectedPlan] || { MENSUAL: 19, ANUAL: 190 };
+  const activePrices = PLAN_PRICES[selectedPlan] || { MENSUAL: 29, ANUAL: 290 };
   const currentPrice = selectedTipo === 'ANUAL' ? activePrices.ANUAL : activePrices.MENSUAL;
 
   return (
@@ -251,7 +255,8 @@ export default function EditClientModal({
                     <option value="IMPULSA">Plan Impulsa (S/ 39 / mes)</option>
                     <option value="EMPRESARIAL">Plan Empresarial (S/ 59 / mes)</option>
                     <option value="LIDER">Plan Líder (S/ 89 / mes)</option>
-                    <option value="REST">Plan REST (S/ 109 / mes)</option>
+                    <option value="REST">Plan REST (S/ 129 / mes)</option>
+                    {selectedPlan === 'REST_109' && <option value="REST_109">Plan REST (S/ 109 / mes)</option>}
                   </select>
                 </div>
                 <div className="col-md-4">

@@ -613,7 +613,8 @@ export default function ClientesTodosTab({
               <option value="IMPULSA">Plan Impulsa (S/ 39)</option>
               <option value="EMPRESARIAL">Plan Empresarial (S/ 59)</option>
               <option value="LIDER">Plan Líder (S/ 89)</option>
-              <option value="REST">Plan REST (S/ 109)</option>
+              <option value="REST">Plan REST (S/ 129)</option>
+              <option value="REST_109">Plan REST (S/ 109)</option>
             </select>
           </div>
           <div className="col-lg-2 col-md-6 col-6">

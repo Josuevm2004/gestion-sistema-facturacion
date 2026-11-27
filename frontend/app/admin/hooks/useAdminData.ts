@@ -33,7 +33,7 @@ function isTokenExpired(token?: string | null): boolean {
   }
 }
 
-function resolverPlanIdDesdeNombre(planNombre?: string): number {
+function resolverPlanIdDesdeNombre(planNombre?: string): string | number {
   if (!planNombre) return 1;
   const norm = planNombre
     .normalize('NFD')
@@ -45,7 +45,8 @@ function resolverPlanIdDesdeNombre(planNombre?: string): number {
   if (norm === 'IMPULSA') return 3;
   if (norm === 'EMPRESARIAL') return 4;
   if (norm === 'LIDER') return 5;
-  if (norm === 'REST') return 6;
+  if (norm.includes('109')) return '1224527417792757761';
+  if (norm.includes('REST')) return '1224531144640430081';
   if (norm === 'INICIAL' || norm === 'INICIA') return 1;
   return 1;
 }
@@ -547,6 +548,7 @@ export function useAdminData() {
       .replace(/^PLAN\s+/, '')
       .trim();
     if (normalized === 'INICIAL' || normalized === 'INICIA') return 'INICIA';
+    if (normalized.includes('109')) return 'REST_109';
     if (normalized.includes('REST')) return 'REST';
     return normalized;
   }
@@ -870,8 +872,12 @@ export function useAdminData() {
     const tipoAUsar = (nuevoTipo || client.tipoSuscripcion || 'MENSUAL').toUpperCase() as 'MENSUAL' | 'ANUAL';
 
     const matchedSub = subscriptions.find((sub) => {
-      const subPlanKey = normalizePlanKey(sub?.plan?.nombrePlan || sub?.nombrePlan || '');
+      const subPlanId = String(sub?.plan?.id || sub?.planId || '');
       const subTipo = (sub?.tipoSuscripcion || '').toUpperCase();
+      if (!nuevoPlan && client.planId && subPlanId === String(client.planId)) {
+        return subTipo === tipoAUsar || !subTipo;
+      }
+      const subPlanKey = normalizePlanKey(sub?.plan?.nombrePlan || sub?.nombrePlan || '');
       return subPlanKey === planAUsar && (subTipo === tipoAUsar || !subTipo);
     });
 
@@ -881,10 +887,11 @@ export function useAdminData() {
       IMPULSA: 3,
       EMPRESARIAL: 4,
       LIDER: 5,
-      REST: '1224527417792757761',
+      REST: '1224531144640430081',
+      REST_109: '1224527417792757761',
     };
 
-    const planId = matchedSub?.plan?.id || matchedSub?.planId || PLAN_ID_MAP[planAUsar];
+    const planId = matchedSub?.plan?.id || matchedSub?.planId || (!nuevoPlan && client.planId ? client.planId : PLAN_ID_MAP[planAUsar]);
     if (!planId) {
       setNotice('El cliente no tiene un plan válido registrado en la base de datos.');
       return;
@@ -1148,9 +1155,10 @@ export function useAdminData() {
       IMPULSA: { MENSUAL: 39, ANUAL: 390 },
       EMPRESARIAL: { MENSUAL: 59, ANUAL: 590 },
       LIDER: { MENSUAL: 89, ANUAL: 890 },
-      REST: { MENSUAL: 109, ANUAL: 1090 },
+      REST: { MENSUAL: 129, ANUAL: 1290 },
+      REST_109: { MENSUAL: 109, ANUAL: 1090 },
     };
-    const planPriceConfig = PLAN_PRICES[planKey] || { MENSUAL: 19, ANUAL: 190 };
+    const planPriceConfig = PLAN_PRICES[planKey] || { MENSUAL: 29, ANUAL: 290 };
     const nuevoPrecio = tipoSuscripcion === 'ANUAL' ? planPriceConfig.ANUAL : planPriceConfig.MENSUAL;
 
     const planCambio = planKey !== normalizePlanKey(editingClient.planContratado) ||
@@ -1162,9 +1170,10 @@ export function useAdminData() {
       IMPULSA: 3,
       EMPRESARIAL: 4,
       LIDER: 5,
-      REST: '1224527417792757761',
+      REST: '1224531144640430081',
+      REST_109: '1224527417792757761',
     };
-    const planIdNum = PLAN_ID_MAP[planKey] || 1;
+    const planIdNum = PLAN_ID_MAP[planKey] || (editingClient.planId ? editingClient.planId : 1);
 
     const rawEntornoId = formData.get('entornoId');
     const parsedEntornoId = rawEntornoId ? Number(rawEntornoId) : undefined;
@@ -1664,7 +1673,13 @@ export function useAdminData() {
     if (regimenFilter && normalizeRegimen(c.regimenTributario) !== normalizeRegimen(regimenFilter)) return false;
 
     if (planFilter) {
-      if (normalizePlanKey(c.planContratado) !== normalizePlanKey(planFilter)) return false;
+      const filterKey = normalizePlanKey(planFilter);
+      const clientPlanKey = normalizePlanKey(c.planContratado);
+      if (filterKey === 'REST') {
+        if (clientPlanKey !== 'REST' && clientPlanKey !== 'REST_109') return false;
+      } else if (clientPlanKey !== filterKey) {
+        return false;
+      }
     }
 
     if (suscripcionFilter && suscripcionFilter !== 'TODOS') {

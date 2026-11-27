@@ -63,6 +63,7 @@ const PLAN_DETAILS: Record<string, { docs: string; users: string; features: stri
   IMPULSA: { docs: '200 Boletas o Facturas', users: '3 Usuarios', features: 'Web, app y ticketera' },
   EMPRESARIAL: { docs: '500 Boletas o Facturas', users: '4 Usuarios', features: 'Web, app y ticketera' },
   LIDER: { docs: '1000 Boletas o Facturas', users: '6 Usuarios', features: 'Web, app y ticketera' },
+  REST: { docs: 'Comprobantes Ilimitados', users: 'Usuarios Ilimitados', features: 'Web, app, ticketera y restaurantes' },
 };
 
 function normalizePlanName(value: string) {
@@ -107,11 +108,18 @@ export default function FormularioPublicoPage() {
             planNombre: row.plan.nombrePlan,
             tipoSuscripcion: String(row.tipoSuscripcion).toUpperCase() as 'MENSUAL' | 'ANUAL',
             precio: Number(row.precio),
-          }));
+          }))
+          // Excluir Plan Inicial (ya no se ofrece al público) y Plan REST 109 (plan legado)
+          .filter((s: DbSubscription) => {
+            const key = normalizePlanName(s.planNombre);
+            if (key === 'INICIA' || key === 'INICIAL') return false;
+            if (s.planNombre.includes('109') || s.precio === 109 || s.precio === 1090) return false;
+            return true;
+          });
         if (!mounted) return;
         setSubscriptions(normalized);
         if (!normalized.some((s) => normalizePlanName(s.planNombre) === selectedPlan)) {
-          setSelectedPlan(normalizePlanName(normalized[0]?.planNombre || ''));
+          setSelectedPlan(normalized.some((s) => normalizePlanName(s.planNombre) === 'EMPRENDE') ? 'EMPRENDE' : normalizePlanName(normalized[0]?.planNombre || ''));
         }
       })
       .catch(() => {
@@ -786,7 +794,7 @@ export default function FormularioPublicoPage() {
                     const details = PLAN_DETAILS[plan.key] || { docs: '', users: '', features: '' };
                     const price = subscriptionPrice(plan.id);
                     return (
-                      <div key={plan.id} className={plan.key === 'EMPRESARIAL' || plan.key === 'LIDER' ? 'col-md-6' : 'col-md-4'}>
+                      <div key={plan.id} className="col-md-6 col-lg-4">
                         <div
                           onClick={() => setSelectedPlan(plan.key)}
                           className={`public-plan-card p-3.5 rounded-4 border position-relative ${

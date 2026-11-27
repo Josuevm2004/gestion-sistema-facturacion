@@ -514,7 +514,9 @@ public class ClienteServiceImpl implements ClienteService {
 
             case "LIDER" -> 5L;
 
-            case "REST" -> 1224527417792757761L;
+            case "REST", "REST 129", "REST_129" -> 1224531144640430081L;
+
+            case "REST (109)", "REST_109", "REST 109" -> 1224527417792757761L;
 
             case "INICIAL", "INICIA" -> 1L;
 

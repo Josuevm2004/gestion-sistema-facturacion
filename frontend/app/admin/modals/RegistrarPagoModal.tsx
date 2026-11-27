@@ -14,14 +14,19 @@ const OFFICIAL_PLAN_PRICES: Record<string, number> = {
   IMPULSA: 39,
   EMPRESARIAL: 59,
   LIDER: 89,
-  REST: 109,
+  REST: 129,
+  'REST (109)': 109,
+  REST_109: 109,
 };
 
 function getOfficialPlanPrice(planStr?: string, fallback?: number): number {
-  if (!planStr) return fallback && fallback > 0 ? fallback : 19;
+  if (fallback && fallback > 0) return fallback;
+  if (!planStr) return 29;
   const key = planStr.toUpperCase().replace(/^PLAN\s+/, '').trim();
   if (OFFICIAL_PLAN_PRICES[key]) return OFFICIAL_PLAN_PRICES[key];
-  return fallback && fallback > 0 ? fallback : 19;
+  if (key.includes('109')) return 109;
+  if (key.includes('REST')) return 129;
+  return 29;
 }
 
 function toIsoDate(d: Date): string {
