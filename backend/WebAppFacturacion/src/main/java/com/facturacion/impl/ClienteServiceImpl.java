@@ -512,7 +512,9 @@ public class ClienteServiceImpl implements ClienteService {
 
             case "EMPRESARIAL" -> 4L;
 
-            case "LIDER" -> 5L;
+            case "LIDER", "LIDER 99", "LIDER_99" -> 1231193686397583362L;
+
+            case "LIDER (89)", "LIDER_89", "LIDER 89" -> 5L;
 
             case "REST", "REST 129", "REST_129" -> 1224531144640430081L;
 

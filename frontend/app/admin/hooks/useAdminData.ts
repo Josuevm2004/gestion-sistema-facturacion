@@ -44,7 +44,8 @@ function resolverPlanIdDesdeNombre(planNombre?: string): string | number {
   if (norm === 'EMPRENDE') return 2;
   if (norm === 'IMPULSA') return 3;
   if (norm === 'EMPRESARIAL') return 4;
-  if (norm === 'LIDER') return 5;
+  if (norm.includes('89')) return 5;
+  if (norm.includes('LIDER')) return '1231193686397583362';
   if (norm.includes('109')) return '1224527417792757761';
   if (norm.includes('REST')) return '1224531144640430081';
   if (norm === 'INICIAL' || norm === 'INICIA') return 1;
@@ -548,7 +549,9 @@ export function useAdminData() {
       .replace(/^PLAN\s+/, '')
       .trim();
     if (normalized === 'INICIAL' || normalized === 'INICIA') return 'INICIA';
+    if (normalized.includes('89')) return 'LIDER_89';
     if (normalized.includes('109')) return 'REST_109';
+    if (normalized.includes('LIDER')) return 'LIDER';
     if (normalized.includes('REST')) return 'REST';
     return normalized;
   }
@@ -886,7 +889,8 @@ export function useAdminData() {
       EMPRENDE: 2,
       IMPULSA: 3,
       EMPRESARIAL: 4,
-      LIDER: 5,
+      LIDER: '1231193686397583362',
+      LIDER_89: 5,
       REST: '1224531144640430081',
       REST_109: '1224527417792757761',
     };
@@ -1154,7 +1158,8 @@ export function useAdminData() {
       EMPRENDE: { MENSUAL: 29, ANUAL: 290 },
       IMPULSA: { MENSUAL: 39, ANUAL: 390 },
       EMPRESARIAL: { MENSUAL: 59, ANUAL: 590 },
-      LIDER: { MENSUAL: 89, ANUAL: 890 },
+      LIDER: { MENSUAL: 99, ANUAL: 990 },
+      LIDER_89: { MENSUAL: 89, ANUAL: 890 },
       REST: { MENSUAL: 129, ANUAL: 1290 },
       REST_109: { MENSUAL: 109, ANUAL: 1090 },
     };
@@ -1169,7 +1174,8 @@ export function useAdminData() {
       EMPRENDE: 2,
       IMPULSA: 3,
       EMPRESARIAL: 4,
-      LIDER: 5,
+      LIDER: '1231193686397583362',
+      LIDER_89: 5,
       REST: '1224531144640430081',
       REST_109: '1224527417792757761',
     };
@@ -1677,6 +1683,8 @@ export function useAdminData() {
       const clientPlanKey = normalizePlanKey(c.planContratado);
       if (filterKey === 'REST') {
         if (clientPlanKey !== 'REST' && clientPlanKey !== 'REST_109') return false;
+      } else if (filterKey === 'LIDER') {
+        if (clientPlanKey !== 'LIDER' && clientPlanKey !== 'LIDER_89') return false;
       } else if (clientPlanKey !== filterKey) {
         return false;
       }

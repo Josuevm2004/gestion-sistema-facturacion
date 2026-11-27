@@ -13,7 +13,9 @@ const OFFICIAL_PLAN_PRICES: Record<string, number> = {
   EMPRENDE: 29,
   IMPULSA: 39,
   EMPRESARIAL: 59,
-  LIDER: 89,
+  LIDER: 99,
+  'LIDER (89)': 89,
+  LIDER_89: 89,
   REST: 129,
   'REST (109)': 109,
   REST_109: 109,
@@ -24,8 +26,10 @@ function getOfficialPlanPrice(planStr?: string, fallback?: number): number {
   if (!planStr) return 29;
   const key = planStr.toUpperCase().replace(/^PLAN\s+/, '').trim();
   if (OFFICIAL_PLAN_PRICES[key]) return OFFICIAL_PLAN_PRICES[key];
+  if (key.includes('89')) return 89;
   if (key.includes('109')) return 109;
   if (key.includes('REST')) return 129;
+  if (key.includes('LIDER')) return 99;
   return 29;
 }
 

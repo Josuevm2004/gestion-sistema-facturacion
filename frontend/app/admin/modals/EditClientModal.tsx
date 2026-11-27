@@ -33,7 +33,9 @@ export default function EditClientModal({
       .replace(/^PLAN\s+/, '')
       .trim();
     if (normalized === 'INICIAL' || normalized === 'INICIA') return 'INICIA';
+    if (normalized.includes('89')) return 'LIDER_89';
     if (normalized.includes('109')) return 'REST_109';
+    if (normalized.includes('LIDER')) return 'LIDER';
     if (normalized.includes('REST')) return 'REST';
     return normalized;
   };
@@ -96,7 +98,8 @@ export default function EditClientModal({
     EMPRENDE: { MENSUAL: 29, ANUAL: 290 },
     IMPULSA: { MENSUAL: 39, ANUAL: 390 },
     EMPRESARIAL: { MENSUAL: 59, ANUAL: 590 },
-    LIDER: { MENSUAL: 89, ANUAL: 890 },
+    LIDER: { MENSUAL: 99, ANUAL: 990 },
+    LIDER_89: { MENSUAL: 89, ANUAL: 890 },
     REST: { MENSUAL: 129, ANUAL: 1290 },
     REST_109: { MENSUAL: 109, ANUAL: 1090 },
   };
@@ -254,7 +257,8 @@ export default function EditClientModal({
                     <option value="EMPRENDE">Plan Emprende (S/ 29 / mes)</option>
                     <option value="IMPULSA">Plan Impulsa (S/ 39 / mes)</option>
                     <option value="EMPRESARIAL">Plan Empresarial (S/ 59 / mes)</option>
-                    <option value="LIDER">Plan Líder (S/ 89 / mes)</option>
+                    <option value="LIDER">Plan Líder (S/ 99 / mes)</option>
+                    {selectedPlan === 'LIDER_89' && <option value="LIDER_89">Plan Líder (S/ 89 / mes)</option>}
                     <option value="REST">Plan REST (S/ 129 / mes)</option>
                     {selectedPlan === 'REST_109' && <option value="REST_109">Plan REST (S/ 109 / mes)</option>}
                   </select>

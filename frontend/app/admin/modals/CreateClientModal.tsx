@@ -19,7 +19,7 @@ const PLAN_PRICES: Record<string, { MENSUAL: number; ANUAL: number }> = {
   EMPRENDE: { MENSUAL: 29, ANUAL: 290 },
   IMPULSA: { MENSUAL: 39, ANUAL: 390 },
   EMPRESARIAL: { MENSUAL: 59, ANUAL: 590 },
-  LIDER: { MENSUAL: 89, ANUAL: 890 },
+  LIDER: { MENSUAL: 99, ANUAL: 990 },
   REST: { MENSUAL: 129, ANUAL: 1290 },
 };
 
@@ -280,7 +280,7 @@ export default function CreateClientModal({
                       { key: 'EMPRENDE', name: 'Emprende', priceM: 29, priceA: 290, popular: true },
                       { key: 'IMPULSA', name: 'Impulsa', priceM: 39, priceA: 390, popular: false },
                       { key: 'EMPRESARIAL', name: 'Empresarial', priceM: 59, priceA: 590, popular: false },
-                      { key: 'LIDER', name: 'Líder', priceM: 89, priceA: 890, popular: false },
+                      { key: 'LIDER', name: 'Líder', priceM: 99, priceA: 990, popular: false },
                       { key: 'REST', name: 'REST (Ilimitado)', priceM: 129, priceA: 1290, popular: false },
                     ].map((plan) => {
                       const isSelected = selectedPlan === plan.key;

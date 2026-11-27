@@ -94,7 +94,7 @@ export default function ChangePlanModal({
                   <option value="EMPRENDE">Plan Emprende (S/ 29.00)</option>
                   <option value="IMPULSA">Plan Impulsa (S/ 39.00)</option>
                   <option value="EMPRESARIAL">Plan Empresarial (S/ 59.00)</option>
-                  <option value="LIDER">Plan Líder (S/ 89.00)</option>
+                  <option value="LIDER">Plan Líder (S/ 99.00)</option>
                   <option value="REST">Plan REST - Todo Ilimitado (S/ 129.00)</option>
                 </select>
               </div>

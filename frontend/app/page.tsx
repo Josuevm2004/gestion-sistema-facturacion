@@ -109,11 +109,12 @@ export default function FormularioPublicoPage() {
             tipoSuscripcion: String(row.tipoSuscripcion).toUpperCase() as 'MENSUAL' | 'ANUAL',
             precio: Number(row.precio),
           }))
-          // Excluir Plan Inicial (ya no se ofrece al público) y Plan REST 109 (plan legado)
+          // Excluir Plan Inicial (ya no se ofrece al público), Plan Líder 89 y Plan REST 109 (planes legados)
           .filter((s: DbSubscription) => {
             const key = normalizePlanName(s.planNombre);
             if (key === 'INICIA' || key === 'INICIAL') return false;
             if (s.planNombre.includes('109') || s.precio === 109 || s.precio === 1090) return false;
+            if (s.planNombre.includes('89') || s.precio === 89 || s.precio === 890) return false;
             return true;
           });
         if (!mounted) return;
