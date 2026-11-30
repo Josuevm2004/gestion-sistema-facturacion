@@ -64,7 +64,19 @@ export default function RegistrarPagoModal({
 }: RegistrarPagoModalProps) {
   if (!client) return null;
 
-  const [modalidad, setModalidad] = useState<RegistrarPagoMode>(mode);
+  const rawVenc = client.fechaVencimientoMensual || client.fechaFinServicio;
+  const vencDate = parseLocalDate(rawVenc);
+
+  // Fecha real del pago: por defecto HOY en hora local de Perú (YYYY-MM-DD)
+  const now = getTodayLocalMidnight();
+
+  const initialMode: RegistrarPagoMode = useMemo(() => {
+    if (mode && mode !== 'RENOVAR_PRORRATEO') return mode;
+    if (vencDate && vencDate >= now) return 'ADELANTO';
+    return 'RENOVAR_PRORRATEO';
+  }, [mode, vencDate, now]);
+
+  const [modalidad, setModalidad] = useState<RegistrarPagoMode>(initialMode);
   const [customMonto, setCustomMonto] = useState<string>('');
 
   const handleSelectModalidad = (newMode: RegistrarPagoMode) => {
@@ -82,11 +94,6 @@ export default function RegistrarPagoModal({
   const precioOficialPlan = isAnual
     ? (Number(client.precioPlan || client.montoMensual) > 100 ? Number(client.precioPlan || client.montoMensual) : baseMonthlyPrice * 10)
     : baseMonthlyPrice;
-  const rawVenc = client.fechaVencimientoMensual || client.fechaFinServicio;
-  const vencDate = parseLocalDate(rawVenc);
-
-  // Fecha real del pago: por defecto HOY en hora local de Perú (YYYY-MM-DD)
-  const now = getTodayLocalMidnight();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const [fechaPago, setFechaPago] = useState<string>(todayStr);
   const [medioPago, setMedioPago] = useState<string>('TRANSFERENCIA');
@@ -170,9 +177,13 @@ export default function RegistrarPagoModal({
       };
     }
 
-    // 1 mes exacto de servicio desde la fecha de pago (hasta el mismo día del mes siguiente)
-    const fin = new Date(inicio);
-    fin.setMonth(fin.getMonth() + 1);
+    const diaPago = inicio.getDate();
+    const esSegundoProrrateo = diaPago >= 10;
+    // Segundo Prorrateo (Días 10 al 31): el plazo culmina el 1.° del mes subsiguiente (M+2)
+    // Primer Prorrateo (Días 1 al 9): el plazo culmina el 1.° del mes siguiente (M+1)
+    const fin = esSegundoProrrateo
+      ? new Date(inicio.getFullYear(), inicio.getMonth() + 2, 1)
+      : new Date(inicio.getFullYear(), inicio.getMonth() + 1, 1);
 
     // Si el cliente ya tiene un cobro programado pendiente por regularizar con prorrateo (ej. S/ 45.84):
     const scheduledMonto = Number(client.montoSiguienteCobro || 0);
@@ -183,37 +194,32 @@ export default function RegistrarPagoModal({
         monto: scheduledMonto,
         fechaInicioPeriodo: inicio,
         fechaFinPeriodo: fin,
-        detalleCalculo: `Cobro pendiente con prorrateo: S/ ${scheduledMonto.toFixed(2)} (Mes base S/ ${precioOficialPlan.toFixed(2)}${diasAdic}${montoAdic}). Vigencia por 1 mes hasta ${formatDatePeru(fin)}.`,
+        detalleCalculo: `Cobro pendiente con prorrateo: S/ ${scheduledMonto.toFixed(2)} (Mes base S/ ${precioOficialPlan.toFixed(2)}${diasAdic}${montoAdic}). Vigencia completa hasta alineación el ${formatDatePeru(fin)}.`,
       };
     }
 
-    // Cobro regular por renovación fuera de ciclo:
-    // Paga 1 mes base (ej. S/ 29.00) con vigencia real de 1 mes (hasta ej. 14 de dic).
-    // En su próximo cobro se calculará el prorrateo de realineación al día 1.
-    const dia = fin.getDate();
-    const y = fin.getFullYear();
-    const m = fin.getMonth();
-    const diasMesSiguiente = new Date(y, m + 1, 0).getDate();
-    let proxCobroInfo = '';
-
-    if (dia >= 10) {
-      const diasAdicionales = Math.max(1, diasMesSiguiente - dia + 1);
-      const precioDiario = precioOficialPlan / diasMesSiguiente;
+    if (esSegundoProrrateo) {
+      const y = inicio.getFullYear();
+      const m = inicio.getMonth();
+      const diasMesAdicional = new Date(y, m + 2, 0).getDate();
+      const diasAdicionales = Math.max(1, diasMesAdicional - diaPago + 1);
+      const precioDiario = precioOficialPlan / diasMesAdicional;
       const montoAdic = Number((precioDiario * diasAdicionales).toFixed(2));
-      const totalProx = Number((precioOficialPlan + montoAdic).toFixed(2));
-      proxCobroInfo = ` • En su próximo cobro (${formatDatePeru(fin)}) pagará Segundo Prorrateo de S/ ${totalProx.toFixed(2)} (${diasAdicionales} días adic. S/ ${montoAdic.toFixed(2)}) para alinearse al día 1.`;
-    } else if (dia > 1) {
-      const diasCobrados = Math.max(1, diasMesSiguiente - dia + 1);
-      const precioDiario = precioOficialPlan / diasMesSiguiente;
-      const totalProx = Math.round(precioDiario * diasCobrados);
-      proxCobroInfo = ` • En su próximo cobro (${formatDatePeru(fin)}) pagará Primer Prorrateo de S/ ${totalProx.toFixed(2)} para alinearse al día 1.`;
+      const totalSegundoProrrateo = Number((precioOficialPlan + montoAdic).toFixed(2));
+
+      return {
+        monto: precioOficialPlan,
+        fechaInicioPeriodo: inicio,
+        fechaFinPeriodo: fin,
+        detalleCalculo: `Segundo Prorrateo (Día ${diaPago} >= 10): Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)}. Monto base S/ ${precioOficialPlan.toFixed(2)} (o regularización completa S/ ${totalSegundoProrrateo.toFixed(2)} con ${diasAdicionales} días adic.).`,
+      };
     }
 
     return {
       monto: precioOficialPlan,
       fechaInicioPeriodo: inicio,
       fechaFinPeriodo: fin,
-      detalleCalculo: `Renovación fuera de ciclo: 1 mes de servicio (S/ ${precioOficialPlan.toFixed(2)}) hasta el ${formatDatePeru(fin)}.${proxCobroInfo}`,
+      detalleCalculo: `Primer Prorrateo (Día ${diaPago} < 10): Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)} (alineación al 1.° del siguiente mes).`,
     };
   }, [isAdelanto, isReanudarPago, isRenovarProrrateo, precioOficialPlan, vencDate, now, isAnual, payDate, client]);
 

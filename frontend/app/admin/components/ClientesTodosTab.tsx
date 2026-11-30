@@ -1258,9 +1258,9 @@ export default function ClientesTodosTab({
         <RegistrarPagoModal
           client={adelantoClient}
           mode={
-            adelantoClient.estadoCuenta === 'VENCIDO' || adelantoClient.estadoCuenta === 'POR_COBRAR'
-              ? 'RENOVAR_PRORRATEO'
-              : 'ADELANTO'
+            adelantoClient.fechaFinServicio && new Date(adelantoClient.fechaFinServicio) >= new Date()
+              ? 'ADELANTO'
+              : 'REANUDAR_PAGO'
           }
           onClose={() => setAdelantoClient(null)}
           onConfirm={async (client, data) => {

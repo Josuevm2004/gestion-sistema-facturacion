@@ -421,6 +421,7 @@ export default function VencidosTab({
       {pagoModalConfig && (
         <RegistrarPagoModal
           client={pagoModalConfig.client}
+          mode="REANUDAR_PAGO"
           onClose={() => setPagoModalConfig(null)}
           onConfirm={async (client, data) => {
             if (data.modalidad === 'ADELANTO' && handleAdelantoPago) {
