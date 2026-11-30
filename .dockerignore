@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+.venv/
+target/
+*.log
+.git/
+.idea/
+.vscode/

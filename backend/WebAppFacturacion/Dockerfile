@@ -4,7 +4,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 ENV MAVEN_OPTS="-Xms64m -Xmx384m"
-RUN mvn clean package -DskipTests
+RUN mvn clean package -DskipTests && rm -rf /root/.m2/repository
 
 # Stage 2: Runtime image with Java 17 + Python 3 Financial Engine
 FROM eclipse-temurin:17-jre-alpine
