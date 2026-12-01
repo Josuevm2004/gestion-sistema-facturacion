@@ -129,16 +129,18 @@ public class VentaServiceImpl implements VentaService {
             // Flujo ADELANTO: Inicia exactamente donde termina el servicio activo actual
             fechaInicioDate = servicioActual.getFechaFin().toLocalDate();
             conProrrateo = false;
-        } else if (tipo == TipoVenta.RENOVACION) {
-            // Flujo RENOVACIÓN CLIENTES EXISTENTES: Se rige por el día de la renovación / pago
-            fechaInicioDate = (fechaPagoReal != null ? fechaPagoReal.toLocalDate() : fechaRef.toLocalDate());
-            if (fechaInicioDate.getDayOfMonth() != monthlyBillingDay) {
-                conProrrateo = true;
-            }
-        } else if (conProrrateo || !usarMontoPendienteProgramado) {
-            fechaInicioDate = (fechaPagoReal != null ? fechaPagoReal.toLocalDate() : fechaRef.toLocalDate());
-        } else {
+        } else if (tipo == TipoVenta.RENOVACION && !conProrrateo) {
+            // Flujo REANUDAR CICLO: Mantiene el día 1 de corte mensual
             fechaInicioDate = resolverFechaInicioProrrateoProgramado(ventaPendiente, fechaRef);
+            if (servicioActual != null && servicioActual.getFechaFin() != null) {
+                LocalDate finPrevio = servicioActual.getFechaFin().toLocalDate();
+                if (!finPrevio.isAfter(fechaRef.toLocalDate()) && finPrevio.plusMonths(2).isAfter(fechaRef.toLocalDate())) {
+                    fechaInicioDate = finPrevio;
+                }
+            }
+        } else {
+            // Flujo RENOVACION CON PRORRATEO o CAMBIO_PLAN: inicia en la fecha real de pago
+            fechaInicioDate = (fechaPagoReal != null ? fechaPagoReal.toLocalDate() : fechaRef.toLocalDate());
         }
         LocalDateTime fechaInicio = LocalDateTime.of(fechaInicioDate, LocalTime.NOON);
 
@@ -151,6 +153,8 @@ public class VentaServiceImpl implements VentaService {
         int diasProrrateoAdicional = 0;
         LocalDateTime fechaInicioProrrateoAdicional = null;
         LocalDateTime fechaFinProrrateoAdicional = null;
+        boolean programarProrrateoEnSiguiente = false;
+        BigDecimal montoProrrateoServicio = null;
 
         if (suscripcion.getTipoSuscripcion() == TipoSuscripcion.ANUAL) {
             fechaFin = fechaInicio.plusYears(1);
@@ -160,7 +164,8 @@ public class VentaServiceImpl implements VentaService {
             if (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0) {
                 montoTotal = request.getMonto();
             }
-        } else if (usarMontoPendienteProgramado) {
+        } else if (usarMontoPendienteProgramado && !conProrrateo) {
+            // Flujo REANUDAR CICLO pagando venta programada pendiente (incluye regularizacion de prorrateo previo)
             descuentoProrrateo = ventaPendiente.getMontoProrrateado() != null ? ventaPendiente.getMontoProrrateado() : BigDecimal.ZERO;
             montoTotal = ventaPendiente.getMontoTotal() != null ? ventaPendiente.getMontoTotal() : precioLista;
             tipoProrrateo = ventaPendiente.getTipoProrrateo() != null ? ventaPendiente.getTipoProrrateo() : TipoProrrateo.NINGUNO;
@@ -168,84 +173,89 @@ public class VentaServiceImpl implements VentaService {
             diasProrrateoAdicional = ventaPendiente.getDiasProrrateoAdicional() != null ? ventaPendiente.getDiasProrrateoAdicional() : 0;
             fechaInicioProrrateoAdicional = ventaPendiente.getFechaInicioProrrateoAdicional();
             fechaFinProrrateoAdicional = ventaPendiente.getFechaFinProrrateoAdicional();
-            if (tipoProrrateo == TipoProrrateo.SEGUNDO_PRORRATEO) {
-                LocalDate fechaCobroSegundo;
-                if (fechaFinProrrateoAdicional != null && fechaFinProrrateoAdicional.toLocalDate().isAfter(fechaInicioDate)) {
-                    fechaCobroSegundo = fechaFinProrrateoAdicional.toLocalDate().plusDays(1);
-                } else {
-                    fechaCobroSegundo = ProrrateoCalculatorUtil.calcularSegundoProrrateo(precioLista, fechaInicioDate).fechaFin().plusDays(1);
-                }
-                fechaFin = LocalDateTime.of(fechaCobroSegundo, BILLING_CUTOFF_TIME);
-            } else {
-                LocalDate fechaFinMensual = ProrrateoCalculatorUtil.calcularFechaFinMensual(fechaInicioDate, monthlyBillingDay);
-                fechaFin = LocalDateTime.of(fechaFinMensual, BILLING_CUTOFF_TIME);
-            }
+            LocalDate fechaFinMensual = ProrrateoCalculatorUtil.calcularFechaFinMensual(fechaInicioDate, monthlyBillingDay);
+            fechaFin = LocalDateTime.of(fechaFinMensual, BILLING_CUTOFF_TIME);
             diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaFin.toLocalDate()));
             if (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0) {
                 montoTotal = request.getMonto();
             }
         } else if (tipo == TipoVenta.RENOVACION && !conProrrateo) {
-            // FLUJO: "Reanudar fecha de pago" (ciclo regular completo desde el dia de corte)
-            fechaFin = fechaInicio.plusMonths(1);
+            // FLUJO: "Reanudar fecha de pago" o "Adelanto" (ciclo regular completo desde el dia de corte)
+            fechaFin = LocalDateTime.of(fechaInicioDate.plusMonths(1), BILLING_CUTOFF_TIME);
             diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaFin.toLocalDate()));
             descuentoProrrateo = BigDecimal.ZERO;
             montoTotal = precioLista;
             if (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0) {
                 montoTotal = request.getMonto();
             }
-        } else if (tipo == TipoVenta.RENOVACION && conProrrateo) {
-            // FLUJO: "Renovar con prorrateo por atraso de pago" (alineación proporcional al día 1)
+        } else if ((tipo == TipoVenta.RENOVACION && conProrrateo) || tipo == TipoVenta.CAMBIO_PLAN) {
+            // FLUJO: "Renovar con prorrateo" / "Cambio de plan" desde la fecha real de pago
+            if (usarMontoPendienteProgramado) {
+                descuentoProrrateo = ventaPendiente.getMontoProrrateado() != null ? ventaPendiente.getMontoProrrateado() : BigDecimal.ZERO;
+                tipoProrrateo = ventaPendiente.getTipoProrrateo() != null ? ventaPendiente.getTipoProrrateo() : TipoProrrateo.NINGUNO;
+                montoAdicionalProrrateo = ventaPendiente.getMontoProrrateoAdicional() != null ? ventaPendiente.getMontoProrrateoAdicional() : BigDecimal.ZERO;
+                diasProrrateoAdicional = ventaPendiente.getDiasProrrateoAdicional() != null ? ventaPendiente.getDiasProrrateoAdicional() : 0;
+                fechaInicioProrrateoAdicional = ventaPendiente.getFechaInicioProrrateoAdicional();
+                fechaFinProrrateoAdicional = ventaPendiente.getFechaFinProrrateoAdicional();
+                montoTotal = (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0)
+                        ? request.getMonto()
+                        : (ventaPendiente.getMontoTotal() != null ? ventaPendiente.getMontoTotal() : precioLista);
+            } else {
+                montoTotal = (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0)
+                        ? request.getMonto()
+                        : precioLista;
+            }
+
             if (correspondeSegundoProrrateo(fechaInicioDate)) {
+                // SEGUNDO PRORRATEO (Dias 10 al 31): plazo hasta 01/(M+2)
                 ProrrateoCalculatorUtil.ResultadoSegundoProrrateo resSegundo =
                         ProrrateoCalculatorUtil.calcularSegundoProrrateo(precioLista, fechaInicioDate);
                 LocalDate fechaCobroSegundo = resSegundo.fechaFin().plusDays(1);
                 fechaFin = LocalDateTime.of(fechaCobroSegundo, BILLING_CUTOFF_TIME);
-                tipoProrrateo = TipoProrrateo.SEGUNDO_PRORRATEO;
-                montoAdicionalProrrateo = resSegundo.montoAdicional();
-                diasProrrateoAdicional = resSegundo.diasProrrateados();
-                fechaInicioProrrateoAdicional = LocalDateTime.of(resSegundo.fechaInicio(), LocalTime.NOON);
-                fechaFinProrrateoAdicional = LocalDateTime.of(resSegundo.fechaFin(), LocalTime.NOON);
-                descuentoProrrateo = BigDecimal.ZERO;
-                montoTotal = (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0)
-                        ? request.getMonto()
-                        : precioLista.add(resSegundo.montoAdicional());
                 diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaCobroSegundo));
-            } else {
+
+                boolean pagoSegundoAdelantadoHoy = !usarMontoPendienteProgramado
+                        && montoTotal.compareTo(precioLista.add(resSegundo.montoAdicional())) >= 0;
+                if (pagoSegundoAdelantadoHoy) {
+                    // El cliente ya pago el mes base + dias adicionales hoy -> siguiente cuota es regular
+                    tipoProrrateo = TipoProrrateo.SEGUNDO_PRORRATEO;
+                    montoAdicionalProrrateo = resSegundo.montoAdicional();
+                    diasProrrateoAdicional = resSegundo.diasProrrateados();
+                    fechaInicioProrrateoAdicional = LocalDateTime.of(resSegundo.fechaInicio(), LocalTime.NOON);
+                    fechaFinProrrateoAdicional = LocalDateTime.of(resSegundo.fechaFin(), LocalTime.NOON);
+                    descuentoProrrateo = BigDecimal.ZERO;
+                    programarProrrateoEnSiguiente = false;
+                } else {
+                    // El cliente pago su mes base hoy -> la cuota del 01/(M+2) lleva el SEGUNDO_PRORRATEO
+                    programarProrrateoEnSiguiente = true;
+                    montoProrrateoServicio = precioLista;
+                }
+            } else if (fechaInicioDate.getDayOfMonth() != monthlyBillingDay) {
+                // PRIMER PRORRATEO (Dias 2 al 9): plazo hasta 01/(M+1)
+                ProrrateoCalculatorUtil.ResultadoProrrateo resPrimer =
+                        ProrrateoCalculatorUtil.calcularHastaDiaCobro(precioLista, fechaInicioDate, monthlyBillingDay);
                 LocalDate fechaFinMensual = ProrrateoCalculatorUtil.calcularFechaFinMensual(fechaInicioDate, monthlyBillingDay);
                 fechaFin = LocalDateTime.of(fechaFinMensual, BILLING_CUTOFF_TIME);
                 diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaFinMensual));
-                descuentoProrrateo = BigDecimal.ZERO;
-                tipoProrrateo = TipoProrrateo.PRIMER_PRORRATEO;
-                montoTotal = (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0)
-                        ? request.getMonto()
-                        : precioLista;
-            }
-        } else if (tipo == TipoVenta.CAMBIO_PLAN) {
-            if (correspondeSegundoProrrateo(fechaInicioDate)) {
-                ProrrateoCalculatorUtil.ResultadoSegundoProrrateo resultado =
-                        ProrrateoCalculatorUtil.calcularSegundoProrrateo(precioLista, fechaInicioDate);
-                LocalDate fechaCobroSegundo = resultado.fechaFin().plusDays(1);
-                fechaFin = LocalDateTime.of(fechaCobroSegundo, BILLING_CUTOFF_TIME);
-                tipoProrrateo = TipoProrrateo.SEGUNDO_PRORRATEO;
-                montoAdicionalProrrateo = resultado.montoAdicional();
-                diasProrrateoAdicional = resultado.diasProrrateados();
-                fechaInicioProrrateoAdicional = LocalDateTime.of(resultado.fechaInicio(), LocalTime.NOON);
-                fechaFinProrrateoAdicional = LocalDateTime.of(resultado.fechaFin(), LocalTime.NOON);
-                descuentoProrrateo = BigDecimal.ZERO;
-                montoTotal = (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0)
-                        ? request.getMonto()
-                        : precioLista.add(resultado.montoAdicional());
-                diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaCobroSegundo));
+
+                boolean pagoReducidoHoy = !usarMontoPendienteProgramado
+                        && montoTotal.compareTo(precioLista) < 0;
+                if (pagoReducidoHoy) {
+                    // El cliente pago solo los dias proporcionales hasta el dia 1 -> siguiente cuota es regular
+                    tipoProrrateo = TipoProrrateo.PRIMER_PRORRATEO;
+                    descuentoProrrateo = resPrimer.descuento();
+                    programarProrrateoEnSiguiente = false;
+                } else {
+                    // El cliente pago 1 mes completo hoy -> la cuota del 01/(M+1) lleva el PRIMER_PRORRATEO
+                    programarProrrateoEnSiguiente = true;
+                    montoProrrateoServicio = resPrimer.montoFinal();
+                }
             } else {
-                fechaFin = fechaInicio.plusMonths(1);
+                fechaFin = LocalDateTime.of(fechaInicioDate.plusMonths(1), BILLING_CUTOFF_TIME);
                 diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaFin.toLocalDate()));
-                descuentoProrrateo = BigDecimal.ZERO;
-                montoTotal = (request.getMonto() != null && request.getMonto().compareTo(BigDecimal.ZERO) > 0)
-                        ? request.getMonto()
-                        : precioLista;
             }
         } else {
-            fechaFin = fechaInicio.plusMonths(1);
+            fechaFin = LocalDateTime.of(fechaInicioDate.plusMonths(1), BILLING_CUTOFF_TIME);
             diasProrrateados = Math.max(1, (int) java.time.temporal.ChronoUnit.DAYS.between(fechaInicioDate, fechaFin.toLocalDate()));
             descuentoProrrateo = BigDecimal.ZERO;
             montoTotal = precioLista;
@@ -287,8 +297,10 @@ public class VentaServiceImpl implements VentaService {
         ventaProcesada = ventaRepository.save(ventaProcesada);
 
         registrarPagoSiNoExiste(cliente, ventaProcesada, tipo, montoTotal, fechaRef, request);
-        activarServicio(cliente, ventaProcesada, fechaInicio, fechaFin, montoTotal, diasProrrateados, fechaRef);
-        crearSiguienteRenovacionPendiente(ventaProcesada, fechaFin);
+        activarServicio(cliente, ventaProcesada, fechaInicio, fechaFin,
+                montoProrrateoServicio != null ? montoProrrateoServicio : montoTotal,
+                diasProrrateados, fechaRef);
+        crearSiguienteRenovacionPendiente(ventaProcesada, fechaFin, fechaInicioDate, programarProrrateoEnSiguiente);
         habilitarCliente(cliente, vendedor, tipo, montoTotal, fechaRef);
 
         return ventaProcesada;
@@ -1011,6 +1023,14 @@ public class VentaServiceImpl implements VentaService {
     }
 
     private void crearSiguienteRenovacionPendiente(Venta ventaActual, LocalDateTime fechaFinServicio) {
+        crearSiguienteRenovacionPendiente(ventaActual, fechaFinServicio, null, false);
+    }
+
+    private void crearSiguienteRenovacionPendiente(
+            Venta ventaActual,
+            LocalDateTime fechaFinServicio,
+            LocalDate fechaInicioCiclo,
+            boolean programarProrrateoEnSiguiente) {
         if (ventaActual.getId() == null
                 || ventaActual.getSuscripcion() == null
                 || fechaFinServicio == null
@@ -1031,13 +1051,56 @@ public class VentaServiceImpl implements VentaService {
         siguienteVenta.setEstadoVenta(EstadoVenta.PENDIENTE_PAGO);
 
         LocalDate fechaCobroDate = fechaFinServicio.toLocalDate();
-        configurarSiguienteRenovacion(siguienteVenta, precioLista, fechaCobroDate);
+        configurarSiguienteRenovacion(siguienteVenta, precioLista, fechaCobroDate, fechaInicioCiclo, programarProrrateoEnSiguiente);
 
         siguienteVenta.setFechaActualizacion(LocalDateTime.now());
         ventaRepository.save(siguienteVenta);
     }
 
-    private void configurarSiguienteRenovacion(Venta siguienteVenta, BigDecimal precioLista, LocalDate fechaCobroDate) {
+    private void configurarSiguienteRenovacion(
+            Venta siguienteVenta,
+            BigDecimal precioLista,
+            LocalDate fechaCobroDate,
+            LocalDate fechaInicioCiclo,
+            boolean programarProrrateoEnSiguiente) {
+        if (programarProrrateoEnSiguiente
+                && fechaInicioCiclo != null
+                && siguienteVenta.getSuscripcion() != null
+                && siguienteVenta.getSuscripcion().getTipoSuscripcion() == TipoSuscripcion.MENSUAL
+                && fechaInicioCiclo.getDayOfMonth() != monthlyBillingDay) {
+            if (correspondeSegundoProrrateo(fechaInicioCiclo)) {
+                ProrrateoCalculatorUtil.ResultadoSegundoProrrateo resSegundo =
+                        ProrrateoCalculatorUtil.calcularSegundoProrrateo(precioLista, fechaInicioCiclo);
+                LocalDate fechaCobroSegundo = resSegundo.fechaFin().plusDays(1);
+                siguienteVenta.setTipoProrrateo(TipoProrrateo.SEGUNDO_PRORRATEO);
+                siguienteVenta.setMontoProrrateado(BigDecimal.ZERO);
+                siguienteVenta.setMontoProrrateoAdicional(resSegundo.montoAdicional());
+                siguienteVenta.setDiasProrrateoAdicional(resSegundo.diasProrrateados());
+                siguienteVenta.setFechaInicioProrrateoAdicional(LocalDateTime.of(resSegundo.fechaInicio(), LocalTime.NOON));
+                siguienteVenta.setFechaFinProrrateoAdicional(LocalDateTime.of(resSegundo.fechaFin(), LocalTime.NOON));
+                siguienteVenta.setMontoTotal(precioLista.add(resSegundo.montoAdicional()));
+                siguienteVenta.setFechaVenta(LocalDateTime.of(fechaCobroSegundo, LocalTime.NOON));
+                siguienteVenta.setObservaciones(
+                        "Renovacion con segundo prorrateo del " + resSegundo.fechaInicio() + " al " + resSegundo.fechaFin()
+                );
+                return;
+            }
+
+            ProrrateoCalculatorUtil.ResultadoProrrateo resPrimer =
+                    ProrrateoCalculatorUtil.calcularHastaDiaCobro(precioLista, fechaInicioCiclo, monthlyBillingDay);
+            LocalDate fechaCobroPrimer = ProrrateoCalculatorUtil.calcularFechaFinMensual(fechaInicioCiclo, monthlyBillingDay);
+            siguienteVenta.setTipoProrrateo(TipoProrrateo.PRIMER_PRORRATEO);
+            siguienteVenta.setMontoProrrateado(resPrimer.descuento());
+            siguienteVenta.setMontoProrrateoAdicional(BigDecimal.ZERO);
+            siguienteVenta.setDiasProrrateoAdicional(0);
+            siguienteVenta.setFechaInicioProrrateoAdicional(null);
+            siguienteVenta.setFechaFinProrrateoAdicional(null);
+            siguienteVenta.setMontoTotal(resPrimer.montoFinal());
+            siguienteVenta.setFechaVenta(LocalDateTime.of(fechaCobroPrimer, LocalTime.NOON));
+            siguienteVenta.setObservaciones("Renovacion con primer prorrateo generada por renovacion del " + fechaInicioCiclo);
+            return;
+        }
+
         int diaCobro = fechaCobroDate.getDayOfMonth();
         boolean fueraDeCiclo = diaCobro != monthlyBillingDay;
 
@@ -1045,7 +1108,6 @@ public class VentaServiceImpl implements VentaService {
                 && siguienteVenta.getSuscripcion().getTipoSuscripcion() == TipoSuscripcion.MENSUAL
                 && fueraDeCiclo) {
             if (diaCobro >= ProrrateoCalculatorUtil.SECOND_PRORATION_TRANSITION_DAY) {
-                // Segundo Prorrateo: cobra los días restantes de este mes para alinearse al día 1 del siguiente mes
                 YearMonth ym = YearMonth.from(fechaCobroDate);
                 int diasEnMes = ym.lengthOfMonth();
                 int diasRestantes = Math.max(1, diasEnMes - diaCobro + 1);
@@ -1062,8 +1124,8 @@ public class VentaServiceImpl implements VentaService {
                 siguienteVenta.setFechaInicioProrrateoAdicional(LocalDateTime.of(fechaCobroDate, LocalTime.NOON));
                 siguienteVenta.setFechaFinProrrateoAdicional(LocalDateTime.of(fechaFinAdicional, LocalTime.NOON));
                 siguienteVenta.setMontoTotal(precioLista.add(montoAdicional));
-                siguienteVenta.setFechaVenta(LocalDateTime.of(fechaCobroDate, BILLING_CUTOFF_TIME));
-                String obsSegundo = "Renovacion con segundo prorrateo del " + fechaCobroDate + " al " + fechaFinAdicional + " (alineacion al " + fechaAlineacion + ")";
+                siguienteVenta.setFechaVenta(LocalDateTime.of(fechaAlineacion, LocalTime.NOON));
+                String obsSegundo = "Renovacion con segundo prorrateo del " + fechaCobroDate + " al " + fechaFinAdicional;
                 siguienteVenta.setObservaciones(obsSegundo);
                 return;
             }
@@ -1074,7 +1136,7 @@ public class VentaServiceImpl implements VentaService {
             siguienteVenta.setTipoProrrateo(TipoProrrateo.PRIMER_PRORRATEO);
             siguienteVenta.setMontoProrrateado(resultado.descuento());
             siguienteVenta.setMontoTotal(resultado.montoFinal());
-            siguienteVenta.setFechaVenta(LocalDateTime.of(fechaCobroDate, BILLING_CUTOFF_TIME));
+            siguienteVenta.setFechaVenta(LocalDateTime.of(fechaFinMensual, LocalTime.NOON));
             String obsPrimer = "Renovacion con primer prorrateo del " + fechaCobroDate + " al " + fechaFinMensual;
             siguienteVenta.setObservaciones(obsPrimer);
             return;
@@ -1082,6 +1144,10 @@ public class VentaServiceImpl implements VentaService {
 
         siguienteVenta.setTipoProrrateo(TipoProrrateo.NINGUNO);
         siguienteVenta.setMontoProrrateado(BigDecimal.ZERO);
+        siguienteVenta.setMontoProrrateoAdicional(BigDecimal.ZERO);
+        siguienteVenta.setDiasProrrateoAdicional(0);
+        siguienteVenta.setFechaInicioProrrateoAdicional(null);
+        siguienteVenta.setFechaFinProrrateoAdicional(null);
         siguienteVenta.setMontoTotal(precioLista);
         siguienteVenta.setFechaVenta(LocalDateTime.of(fechaCobroDate, BILLING_CUTOFF_TIME));
         siguienteVenta.setObservaciones("Renovacion mensual regular para " + fechaCobroDate);

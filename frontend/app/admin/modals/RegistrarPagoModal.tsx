@@ -202,7 +202,8 @@ export default function RegistrarPagoModal({
       const y = inicio.getFullYear();
       const m = inicio.getMonth();
       const diasMesAdicional = new Date(y, m + 2, 0).getDate();
-      const diasAdicionales = Math.max(1, diasMesAdicional - diaPago + 1);
+      const diaAniv = Math.min(diaPago, diasMesAdicional);
+      const diasAdicionales = Math.max(1, diasMesAdicional - diaAniv + 1);
       const precioDiario = precioOficialPlan / diasMesAdicional;
       const montoAdic = Number((precioDiario * diasAdicionales).toFixed(2));
       const totalSegundoProrrateo = Number((precioOficialPlan + montoAdic).toFixed(2));
@@ -211,7 +212,21 @@ export default function RegistrarPagoModal({
         monto: precioOficialPlan,
         fechaInicioPeriodo: inicio,
         fechaFinPeriodo: fin,
-        detalleCalculo: `Segundo Prorrateo (Día ${diaPago} >= 10): Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)}. Monto base S/ ${precioOficialPlan.toFixed(2)} (o regularización completa S/ ${totalSegundoProrrateo.toFixed(2)} con ${diasAdicionales} días adic.).`,
+        detalleCalculo: `Segundo Prorrateo (Día ${diaPago} >= 10): Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)}. Hoy abona 1 mes base (S/ ${precioOficialPlan.toFixed(2)}); el ${formatDatePeru(fin)} se programará S/ ${totalSegundoProrrateo.toFixed(2)} (mes base + ${diasAdicionales} días adic. S/ ${montoAdic.toFixed(2)}).`,
+      };
+    }
+
+    if (diaPago > 1) {
+      const diasMesActual = new Date(inicio.getFullYear(), inicio.getMonth() + 1, 0).getDate();
+      const diasCobrados = Math.max(1, diasMesActual - diaPago + 1);
+      const precioDiario = precioOficialPlan / diasMesActual;
+      const montoPrimerProrrateo = Math.round(precioDiario * diasCobrados);
+
+      return {
+        monto: precioOficialPlan,
+        fechaInicioPeriodo: inicio,
+        fechaFinPeriodo: fin,
+        detalleCalculo: `Primer Prorrateo (Día ${diaPago} < 10): Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)}. Hoy abona 1 mes base (S/ ${precioOficialPlan.toFixed(2)}); el ${formatDatePeru(fin)} se programará su Primer Prorrateo de S/ ${montoPrimerProrrateo.toFixed(2)} (${diasCobrados} días).`,
       };
     }
 
@@ -219,7 +234,7 @@ export default function RegistrarPagoModal({
       monto: precioOficialPlan,
       fechaInicioPeriodo: inicio,
       fechaFinPeriodo: fin,
-      detalleCalculo: `Primer Prorrateo (Día ${diaPago} < 10): Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)} (alineación al 1.° del siguiente mes).`,
+      detalleCalculo: `Ciclo mensual regular desde el día 1: Cobertura del ${formatDatePeru(inicio)} al ${formatDatePeru(fin)}.`,
     };
   }, [isAdelanto, isReanudarPago, isRenovarProrrateo, precioOficialPlan, vencDate, now, isAnual, payDate, client]);
 
