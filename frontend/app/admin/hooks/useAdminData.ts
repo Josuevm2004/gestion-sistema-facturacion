@@ -926,7 +926,7 @@ export function useAdminData() {
         const nextYear = new Date(y + 1, m, dia);
         nextDateStr = `${nextYear.getFullYear()}-${String(nextYear.getMonth() + 1).padStart(2, '0')}-${String(nextYear.getDate()).padStart(2, '0')}`;
       } else {
-        const finMes = new Date(y, m + 1, dia);
+        const finMes = dia >= 10 ? new Date(y, m + 2, 1) : new Date(y, m + 1, 1);
         nextDateStr = `${finMes.getFullYear()}-${String(finMes.getMonth() + 1).padStart(2, '0')}-${String(finMes.getDate()).padStart(2, '0')}`;
       }
     }
@@ -990,7 +990,7 @@ export function useAdminData() {
     if (!token) return;
     const tipoAUsar = (client.tipoSuscripcion || 'MENSUAL').toUpperCase() as 'MENSUAL' | 'ANUAL';
     const selectedSubscription = subscriptions.find((subscription) => String(subscription.id) === String(subscriptionId));
-    const planId = Number(selectedSubscription?.plan?.id || selectedSubscription?.planId || 0);
+    const planId = selectedSubscription?.plan?.id || selectedSubscription?.planId;
     const planAUsar = selectedSubscription?.plan?.nombrePlan || 'plan seleccionado';
     if (!planId || !selectedSubscription) {
       setNotice('Selecciona una tarifa válida registrada en la base de datos.');
