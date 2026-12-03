@@ -92,7 +92,7 @@ export default function BloqueadosTab({
       reportSubtitle: 'Cartera de clientes con acceso restringido y deuda pendiente',
       columns: [
         { header: '#', key: 'idx', width: 40, align: 'center', getValue: (_, idx) => idx + 1 },
-        { header: 'RUC', key: 'ruc', width: 110, align: 'center' },
+        { header: 'RUC', key: 'ruc', width: 135, align: 'center', getValue: (c) => String(c.ruc || '').trim() },
         { header: 'Razón Social / Empresa', key: 'razonSocial', width: 230 },
         { header: 'Teléfono Contacto', key: 'telefono', width: 130, getValue: (c) => c.telefono || c.telefonoPersonal || '—' },
         { header: 'Email', key: 'email', width: 180, getValue: (c) => c.email || c.emailPersonal || '—' },
