@@ -541,7 +541,8 @@ public class ServicioClienteServiceImpl implements ServicioClienteService {
                 continue;
             }
 
-            Optional<Venta> pendiente = encontrarRenovacionPendienteExistente(ventaServicio.getId());
+            Long clienteIdServicio = servicio.getCliente() != null ? servicio.getCliente().getId() : null;
+            Optional<Venta> pendiente = encontrarRenovacionPendienteCliente(clienteIdServicio, ventaServicio.getId());
             if (correspondeSegundoProrrateo(fechaInicio)) {
                 ProrrateoCalculatorUtil.ResultadoSegundoProrrateo resultado =
                         ProrrateoCalculatorUtil.calcularSegundoProrrateo(ventaServicio.getSuscripcion().getPrecio(), fechaInicio);
@@ -596,10 +597,13 @@ public class ServicioClienteServiceImpl implements ServicioClienteService {
             Venta ventaServicio,
             LocalDate fechaCobro,
             LocalDateTime ahora) {
+        Long clienteId = servicio.getCliente() != null
+                ? servicio.getCliente().getId()
+                : (ventaServicio.getCliente() != null ? ventaServicio.getCliente().getId() : null);
         if (ventaServicio.getId() == null
                 || ventaServicio.getSuscripcion() == null
                 || ventaServicio.getSuscripcion().getPrecio() == null
-                || encontrarRenovacionPendienteExistente(ventaServicio.getId()).isPresent()) {
+                || encontrarRenovacionPendienteCliente(clienteId, ventaServicio.getId()).isPresent()) {
             return;
         }
 
@@ -698,6 +702,23 @@ public class ServicioClienteServiceImpl implements ServicioClienteService {
         servicio.setDiasProrrateados(diasProrrateados);
         servicio.setFechaActualizacion(ahora);
         servicioClienteRepository.save(servicio);
+    }
+
+    private Optional<Venta> encontrarRenovacionPendienteCliente(Long clienteId, Long ventaAnteriorId) {
+        Optional<Venta> porVentaAnterior = encontrarRenovacionPendienteExistente(ventaAnteriorId);
+        if (porVentaAnterior.isPresent()) {
+            return porVentaAnterior;
+        }
+        if (clienteId == null) {
+            return Optional.empty();
+        }
+        // Evita crear renovaciones pendientes duplicadas cuando una MEJORA_PLAN
+        // ya actualizó la venta pendiente y cambió su ventaAnteriorId.
+        return ventaRepository.findByClienteIdOrderByFechaVentaDesc(clienteId)
+                .stream()
+                .filter(v -> v.getEstadoVenta() == EstadoVenta.PENDIENTE_PAGO)
+                .filter(v -> v.getTipoVenta() == TipoVenta.RENOVACION)
+                .findFirst();
     }
 
     private Optional<Venta> encontrarRenovacionPendienteExistente(Long ventaAnteriorId) {

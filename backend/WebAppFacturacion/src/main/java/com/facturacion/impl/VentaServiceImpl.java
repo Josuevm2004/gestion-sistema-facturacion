@@ -720,7 +720,9 @@ public class VentaServiceImpl implements VentaService {
         }
 
         pendiente.setFechaActualizacion(fechaRef);
-        ventaRepository.save(pendiente);
+        pendiente = ventaRepository.save(pendiente);
+        // Cancelar cualquier otra renovación pendiente obsoleta/duplicada del plan anterior
+        cancelarVentasPendientesCliente(clienteId, pendiente, fechaRef);
     }
 
     private boolean correspondeSegundoProrrateo(LocalDate fechaBaseProrrateo) {

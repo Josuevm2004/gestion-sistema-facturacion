@@ -1863,32 +1863,6 @@ public class ClienteServiceImpl implements ClienteService {
 
         }
 
-        Venta ventaPendiente = ventasCliente.stream()
-
-                .filter(v -> v.getEstadoVenta() == EstadoVenta.PENDIENTE_PAGO)
-
-                .filter(v -> !esPendienteObsoletaPorServicioActivo(v, servicio))
-
-                .sorted(Comparator.comparing(Venta::getFechaVenta, Comparator.nullsLast(Comparator.naturalOrder())))
-
-                .findFirst()
-
-                .orElse(null);
-
-        Venta ventaPendienteVencida = ventasCliente.stream()
-
-                .filter(v -> v.getEstadoVenta() == EstadoVenta.PENDIENTE_PAGO)
-
-                .filter(v -> !esPendienteObsoletaPorServicioActivo(v, servicio))
-
-                .filter(v -> v.getFechaVenta() == null || !v.getFechaVenta().toLocalDate().isAfter(ahora.toLocalDate()))
-
-                .sorted(Comparator.comparing(Venta::getFechaVenta, Comparator.nullsLast(Comparator.naturalOrder())))
-
-                .findFirst()
-
-                .orElse(null);
-
         Venta ventaPlan = ventasCliente.stream()
 
                 .filter(v -> v.getEstadoVenta() == EstadoVenta.PAGADA)
@@ -1897,11 +1871,42 @@ public class ClienteServiceImpl implements ClienteService {
 
                 .orElse(ventasCliente.isEmpty() ? null : ventasCliente.get(0));
 
-        BigDecimal totalDeudaPendiente = ventasCliente.stream()
+        Long suscripcionVigenteId = (ventaPlan != null && ventaPlan.getSuscripcion() != null)
+                ? ventaPlan.getSuscripcion().getId()
+                : null;
 
+        // Deduplicar ventas PENDIENTE_PAGO por mes de cobro (evita sumar cuotas duplicadas tras una mejora de plan)
+        java.util.Map<String, Venta> pendientesPorMes = new java.util.LinkedHashMap<>();
+        ventasCliente.stream()
                 .filter(v -> v.getEstadoVenta() == EstadoVenta.PENDIENTE_PAGO)
-
                 .filter(v -> !esPendienteObsoletaPorServicioActivo(v, servicio))
+                .sorted(Comparator
+                        .comparing((Venta v) -> suscripcionVigenteId != null
+                                && v.getSuscripcion() != null
+                                && suscripcionVigenteId.equals(v.getSuscripcion().getId()) ? 0 : 1)
+                        .thenComparing(Venta::getFechaActualizacion, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Venta::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .forEach(v -> {
+                    String claveMes = v.getFechaVenta() != null
+                            ? v.getFechaVenta().getYear() + "-" + v.getFechaVenta().getMonthValue()
+                            : "SIN_FECHA";
+                    pendientesPorMes.putIfAbsent(claveMes, v);
+                });
+
+        List<Venta> pendientesUnicas = new java.util.ArrayList<>(pendientesPorMes.values());
+
+        Venta ventaPendiente = pendientesUnicas.stream()
+                .sorted(Comparator.comparing(Venta::getFechaVenta, Comparator.nullsLast(Comparator.naturalOrder())))
+                .findFirst()
+                .orElse(null);
+
+        Venta ventaPendienteVencida = pendientesUnicas.stream()
+                .filter(v -> v.getFechaVenta() == null || !v.getFechaVenta().toLocalDate().isAfter(ahora.toLocalDate()))
+                .sorted(Comparator.comparing(Venta::getFechaVenta, Comparator.nullsLast(Comparator.naturalOrder())))
+                .findFirst()
+                .orElse(null);
+
+        BigDecimal totalDeudaPendiente = pendientesUnicas.stream()
 
                 .map(Venta::getMontoTotal)
 
