@@ -571,8 +571,8 @@ export default function FormularioPublicoPage() {
               </div>
 
               <div className="col-md-4">
-                <label className="form-label">DNI</label>
-                <input type="text" name="dni" className="form-control" placeholder="12345678" maxLength={8} />
+                <label className="form-label">DNI / Carnet de Extranjería</label>
+                <input type="text" name="dni" className="form-control" placeholder="DNI (8 dígitos) o C.E." maxLength={12} />
               </div>
 
               <div className="col-md-6">
@@ -603,16 +603,16 @@ export default function FormularioPublicoPage() {
                     <div className="row g-3 public-section-body">
 
                   <div className="col-md-6">
-                    <label className="form-label">Número de DNI (Diferente al dueño y socios, mayor de edad)</label>
+                    <label className="form-label">Número de DNI / Carnet de Extranjería (Diferente al dueño y socios, mayor de edad)</label>
                     <input
                       type="text"
                       name="dniRepresentante"
                       className="form-control"
-                      placeholder="12345678"
-                      maxLength={8}
+                      placeholder="DNI (8 dígitos) o C.E."
+                      maxLength={12}
                     />
                     <div className="form-text text-muted small">
-                      DNI de un tercero mayor de edad diferente al dueño y socios.
+                      DNI o Carnet de Extranjería de un tercero mayor de edad diferente al dueño y socios.
                     </div>
                   </div>
 

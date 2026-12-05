@@ -102,7 +102,7 @@ export const AVAILABLE_COLUMNS: ColumnConfig[] = [
   { id: 'empresa', label: 'Empresa / Razón Social', defaultVisible: true },
   { id: 'ruc', label: 'RUC', defaultVisible: true },
   { id: 'representante', label: 'Representante Legal', defaultVisible: false },
-  { id: 'dni', label: 'DNI', defaultVisible: false },
+  { id: 'dni', label: 'DNI / C.E.', defaultVisible: false },
   { id: 'regimen', label: 'Régimen Tributario', defaultVisible: true },
   { id: 'contacto', label: 'Contacto / Teléfono', defaultVisible: true },
   { id: 'usuarioWsp', label: 'Usuario WSP', defaultVisible: false },
@@ -293,7 +293,7 @@ export default function ClientesTodosTab({
         ` 🌐 Modalidad:${client.entornoNombre ? ` ${client.entornoNombre}` : ' Control Interno'}`,
         '',
         `🔢 RUC:${client.ruc ? ` ${client.ruc}` : ''}`,
-        `🗣️ DNI:${client.dni ? ` ${client.dni}` : ''}`,
+        `🗣️ DNI / C.E.:${client.dni ? ` ${client.dni}` : ''}`,
         `📞 Celular:${celular ? ` ${celular}` : ''}`,
         `📧 Correo (Tenga acceso actual):${email ? ` ${email}` : ''}`,
         `📍 Dirección Comercial o Fiscal:${client.direccion ? ` ${client.direccion}` : ''}`,
@@ -313,7 +313,7 @@ export default function ClientesTodosTab({
       ` 📊 Régimen Tributario (RUS, RER, MYPE O GENERAL)${regimen ? `: ${regimen}` : ''}`,
       ` 🌐 Modalidad:${client.entornoNombre ? ` ${client.entornoNombre}` : ' Producción'}`,
       '',
-      `🗣️ DNI:${client.dni ? ` ${client.dni}` : ''}`,
+      `🗣️ DNI / C.E.:${client.dni ? ` ${client.dni}` : ''}`,
       `📞 Celular:${celular ? ` ${celular}` : ''}`,
       `📧 Correo (Tenga acceso actual):${email ? ` ${email}` : ''}`,
       `📍 Dirección Comercial o Fiscal:${client.direccion ? ` ${client.direccion}` : ''}`,
@@ -328,7 +328,7 @@ export default function ClientesTodosTab({
       ` 🔢 RUC:${client.ruc ? ` ${client.ruc}` : ''}`,
       `👤 Usuario SOL:${client.usuarioSol && client.usuarioSol !== 'SIN_USUARIO' ? ` ${client.usuarioSol}` : ''}`,
       `🔑 Contraseña SOL:${client.claveSolCifrada && client.claveSolCifrada !== 'SIN_CLAVE' ? ` ${client.claveSolCifrada}` : ''}`,
-      `Número de DNI (Diferente al dueño y socios, mayor de edad):${client.dniRepresentante ? ` ${client.dniRepresentante}` : ''}`,
+      `Número de DNI / C.E. (Diferente al dueño y socios, mayor de edad):${client.dniRepresentante ? ` ${client.dniRepresentante}` : ''}`,
       `Correo (Diferente al dueño y socios):${client.correoRepresentante ? ` ${client.correoRepresentante}` : ''}`,
       '',
       'PREGUNTAS ADICIONALES',
@@ -694,7 +694,7 @@ export default function ClientesTodosTab({
               {visibleColumns.empresa && <th className="py-2.5">Empresa / Razón Social</th>}
               {visibleColumns.ruc && <th className="py-2.5">RUC</th>}
               {visibleColumns.representante && <th className="py-2.5">Representante</th>}
-              {visibleColumns.dni && <th className="py-2.5">DNI</th>}
+              {visibleColumns.dni && <th className="py-2.5">DNI / C.E.</th>}
               {visibleColumns.regimen && <th className="py-2.5">Régimen</th>}
               {visibleColumns.contacto && <th className="py-2.5">Teléfono / Contacto</th>}
               {visibleColumns.usuarioWsp && <th className="py-2.5">Usuario WSP</th>}

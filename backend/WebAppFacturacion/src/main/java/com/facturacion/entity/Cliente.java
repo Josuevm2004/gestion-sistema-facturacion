@@ -41,7 +41,7 @@ public class Cliente {
     @Column(length = 100)
     private String apellidos;
 
-    @Column(length = 8)
+    @Column(length = 20)
     private String dni;
 
     @Column(name = "email_personal", length = 100)
@@ -71,7 +71,7 @@ public class Cliente {
     @Column(name = "usuario_wsp", length = 20)
     private String usuarioWsp;
 
-    @Column(name = "dni_representante", length = 8)
+    @Column(name = "dni_representante", length = 20)
     private String dniRepresentante;
 
     @Column(name = "correo_representante", length = 100)

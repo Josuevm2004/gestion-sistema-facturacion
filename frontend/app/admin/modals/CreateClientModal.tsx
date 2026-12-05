@@ -458,8 +458,8 @@ export default function CreateClientModal({
                 </div>
 
                 <div className="col-md-4">
-                  <label className="form-label">DNI</label>
-                  <input className="form-control" name="dni" placeholder="8 dígitos" maxLength={8} />
+                  <label className="form-label">DNI / Carnet de Extranjería</label>
+                  <input className="form-control" name="dni" placeholder="DNI o C.E. (hasta 12 caracteres)" maxLength={12} />
                 </div>
 
                 <div className="col-md-6">
@@ -493,8 +493,8 @@ export default function CreateClientModal({
                     </div>
 
                     <div className="col-md-6">
-                      <label className="form-label">Número de DNI (Diferente al dueño y socios)</label>
-                      <input className="form-control" name="dniRepresentante" placeholder="8 dígitos" maxLength={8} />
+                      <label className="form-label">DNI / Carnet de Extranjería (Diferente al dueño y socios)</label>
+                      <input className="form-control" name="dniRepresentante" placeholder="DNI o C.E. (hasta 12 caracteres)" maxLength={12} />
                     </div>
 
                     <div className="col-md-6">

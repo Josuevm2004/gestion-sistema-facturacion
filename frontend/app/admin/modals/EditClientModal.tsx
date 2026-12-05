@@ -195,8 +195,8 @@ export default function EditClientModal({
                   <input className="form-control" name="apellidos" defaultValue={editingClient.apellidos || ''} />
                 </div>
                 <div className="col-md-4">
-                  <label className="form-label">DNI</label>
-                  <input className="form-control" name="dni" defaultValue={editingClient.dni || ''} maxLength={8} />
+                  <label className="form-label">DNI / Carnet de Extranjería</label>
+                  <input className="form-control" name="dni" defaultValue={editingClient.dni || ''} maxLength={12} placeholder="DNI o Carnet de Extranjería" />
                 </div>
                 <div className="col-md-4">
                   <label className="form-label">WhatsApp Empresa</label>
@@ -379,8 +379,8 @@ export default function EditClientModal({
                   </div>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label">Número de DNI (Diferente al dueño y socios, mayor de edad)</label>
-                  <input className="form-control" name="dniRepresentante" defaultValue={editingClient.dniRepresentante || ''} maxLength={8} placeholder="DNI diferente al dueño y socios" />
+                  <label className="form-label">Número de DNI / Carnet de Extranjería (Diferente al dueño y socios, mayor de edad)</label>
+                  <input className="form-control" name="dniRepresentante" defaultValue={editingClient.dniRepresentante || ''} maxLength={12} placeholder="DNI o C.E. diferente al dueño y socios" />
                 </div>
                 <div className="col-md-6">
                   <label className="form-label">Correo (Diferente al dueño y socios)</label>
